@@ -1,0 +1,11 @@
+start:
+  load w, in
+
+  load i0, w.len
+  div i0, 2
+  log i0
+
+  #reverse w, i0, i0
+  shuffle w, i0, i0
+
+  halt

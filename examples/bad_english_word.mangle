@@ -1,0 +1,33 @@
+start:
+  # let's generate CVCCVC
+  load tv, {e:12.7, a:8.2, o:7.5, i:7.0, u:2.8}
+  load tc, {t:9.1, n:6.7, s:6.3, h:6.1, r:6.0, d:4.3, l:4.0, c:2.8, m:2.4, w:2.4, f:2.2, g:2.0, y:2.0, p:1.9, b:1.5, v:1.0, k:0.77, j:0.15, x:0.15, z:0.07}
+
+  # 0-3 additional letters after CVC
+  load i0, r
+  mod i0, 4
+
+  # First 3 characters
+  insert w, 0, tc
+  insert w, 1, tv
+  insert w, 2, tc
+
+  # Character 4?
+  eq i0, 0
+  jmp_ok end
+
+  load c, 3
+  insert w, c, tc
+  eq i0, 1
+  jmp_ok end
+
+  inc c
+  insert w, c, tv
+  eq i0, 2
+  jmp_ok end
+
+  inc c
+  insert w, c, tc
+
+end:
+  halt

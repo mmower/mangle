@@ -1,0 +1,5 @@
+# Shuffle all of the characters in a word
+start:
+  load w, in
+  shuffle w
+  halt

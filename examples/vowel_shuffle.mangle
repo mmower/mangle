@@ -1,0 +1,52 @@
+# Shuffle only the vowels in a word, keeping consonants in place
+start:
+  load w, in
+  load tv, "aeiou"
+
+  # Collect vowels into s0
+  load c, 0
+  load i0, 0
+
+collect:
+  gte c, w.len
+  jmp_ok check_count
+  match w, c, tv
+  jmp_fail collect_next
+  load_char i0, w, c
+  insert s0, s0.len, i0
+
+collect_next:
+  inc c
+  jmp collect
+
+check_count:
+  # Need at least 2 vowels to shuffle
+  load i7, s0.len
+  lt i7, 2
+  jmp_ok done
+
+  # Shuffle the collected vowels in s0
+  shuffle s0
+
+  # Replace original vowels with shuffled ones from s0
+  load c, 0           # position in original word
+  load i0, 0          # index into shuffled s0
+
+replace_loop:
+  gte c, w.len
+  jmp_ok done
+
+  # Check if position r1 has a vowel
+  match w, c, tv
+  jmp_fail replace_next
+
+  load_char i1, s0, i0
+  replace w, c, i1
+  inc i0
+
+replace_next:
+  inc c
+  jmp replace_loop
+
+done:
+  halt

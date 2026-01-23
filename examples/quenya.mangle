@@ -1,0 +1,139 @@
+# Quenya Word Generator
+# Generates Quenya-like words based on Tolkien's High-Elven language phonology
+# Quenya is characterized by flowing, vowel-rich words with liquid consonants
+# Uses authentic Quenya unicode characters: ñ (engma), long vowels (á, é, í, ó, ú), and ë
+
+start:
+  # Initialize character tables with Quenya phonology
+  # ta: Initial consonants (high frequency for l, r, n, t, s)
+  load ta, {l:5, r:5, n:4, t:4, s:4, m:3, c:3, v:3, qu:3, ñ:3, p:2, f:2, h:2, y:2, w:2, hw:1, ny:1, ty:1}
+
+  # tb: Initial/medial vowels and diphthongs (includes long vowels and ë)
+  load tb, {a:6, e:5, i:5, o:4, u:4, ai:3, á:2, é:2, í:2, ë:2, ei:2, oi:2, ó:1, ú:1, au:1, eu:1, ui:1}
+
+  # tc: Medial consonants (single consonants - clusters form naturally at syllable boundaries)
+  load tc, {l:6, r:6, n:5, t:4, s:4, ñ:3, m:3, v:2, c:2, p:1, f:1}
+
+  # td: Medial vowels (simpler set for middle syllables)
+  load td, {a:7, e:6, i:6, o:5, u:5, ai:2, á:2, é:2, í:2, ei:2, ë:1, ó:1, ú:1, au:1}
+
+  # te: Final consonants (restricted in Quenya - used only in final syllable)
+  load te, {l:5, n:5, r:5, s:3, t:3, x:1}
+
+  # tf: Final vowels (all equally likely - used only in final syllable)
+  load tf, {a:5, e:5, i:5, o:5, u:5, á:2, é:2, í:2, ó:2, ú:2, ë:1}
+
+  load w, ""
+
+  # Determine syllable count (2-4 syllables)
+  call roll_d10
+  lte i4, 2            # 20% two syllables
+  jmp_ok two_syllables
+  lte i4, 7            # 50% three syllables
+  jmp_ok three_syllables
+  jmp four_syllables   # 30% four syllables
+
+two_syllables:
+  load i1, 2
+  jmp gen_syllables
+
+three_syllables:
+  load i1, 3
+  jmp gen_syllables
+
+four_syllables:
+  load i1, 4
+  jmp gen_syllables
+
+gen_syllables:
+  eq i1, 0
+  jmp_ok finished
+
+gen_syllable:
+  # Check if this is the final syllable
+  eq i1, 1
+  jmp_ok gen_final_syllable
+
+  # Non-final syllable: determine structure using 2d10 (2-20)
+  call roll_2d10
+  lte i4, 9            # 40% CV
+  jmp_ok gen_cv
+  lte i4, 14           # 25% CVC
+  jmp_ok gen_cvc
+  lte i4, 17           # 15% V
+  jmp_ok gen_v
+  jmp gen_vcv          # 20% VCV
+
+gen_cv:
+  insert w, w.len, ta
+  insert w, w.len, tb
+  jmp next_syllable
+
+gen_cvc:
+  insert w, w.len, ta
+  insert w, w.len, tb
+  insert w, w.len, tc
+  jmp next_syllable
+
+gen_v:
+  insert w, w.len, tb
+  jmp next_syllable
+
+gen_vcv:
+  insert w, w.len, tb
+  insert w, w.len, tc
+  insert w, w.len, td
+  jmp next_syllable
+
+gen_final_syllable:
+  # Final syllable uses tf (final vowels) and te (final consonants)
+  call roll_2d10
+  lte i4, 10           # 45% CV_final (consonant + final vowel)
+  jmp_ok gen_cv_final
+  lte i4, 15           # 25% CVC_final (consonant + vowel + final consonant)
+  jmp_ok gen_cvc_final
+  jmp gen_v_final      # 30% V_final (just final vowel - very Quenya!)
+
+gen_cv_final:
+  insert w, w.len, ta
+  insert w, w.len, tf
+  jmp next_syllable
+
+gen_cvc_final:
+  insert w, w.len, ta
+  insert w, w.len, tb
+  insert w, w.len, te
+  jmp next_syllable
+
+gen_v_final:
+  insert w, w.len, tf
+  jmp next_syllable
+
+next_syllable:
+  dec i1
+  jmp gen_syllables
+
+finished:
+  halt
+
+# Helper subroutines
+
+# Roll 1d10 (returns 1-10 in i4)
+roll_d10:
+  load i4, r
+  mod i4, 10
+  inc i4
+  ret
+
+# Roll 2d10 (returns 2-20 in i4)
+roll_2d10:
+  load i4, 0
+  load i5, r
+  mod i5, 10
+  inc i5
+  add i4, i5
+  load i5, r
+  mod i5, 10
+  inc i5
+  add i4, i5
+  ret

@@ -1,0 +1,99 @@
+start:
+  # Generate a word using the Fremen language schema defined in the Outlands
+  # RPG Fifth Edition 1995. Copyright Chris M. Bateman. Page 187
+
+  # Syllable Structure CVC, CV
+  # Syllable C
+  load ta, {j:2, f:1, kr:1, n:1, sh:1, t:1, d:1, m:1, b:1, r:1, h:1, k:1, s:1, l:1, z:1, w:1, gh: 2}
+  # Syllable V
+  load tb, {u:4, a:5, i:4, ai: 2, e: 4}
+  # Syllable C
+  load tc, {m:3, q:1, th:1, jj:1, s:1, k:1, h:1, n:1, kh:1, d:1, l:1, t:1, z:2, b:3}
+
+  # Syllable Structure VC
+  # Syllable V
+  load td, {u:6, a:5, i:5, ai: 2, e:2}
+  # Syllable C
+  load te, {m:2, n:1, h:2, k:4, d:4, b:2, kh:1, l:1, f:2}
+
+  load w, ""
+
+  call roll_d10
+  eq i4, 1
+  jmp_ok one_syllable
+  lt i4, 8
+  jmp_ok two_syllables
+  jmp three_syllables
+
+# i0 stores the syllable count
+one_syllable:
+  comment "One Syllable"
+  load i0, 1
+  jmp gen_syllables
+
+two_syllables:
+  comment "Two Syllables"
+  load i0, 2
+  jmp gen_syllables
+
+three_syllables:
+  comment "Three Syllables"
+  load i0, 3
+
+gen_syllables:
+  eq i0, 0
+  jmp_ok finished
+
+gen_syllable:
+  call roll_2d10 # roll is returned in i4
+  lte i4, 12
+  jmp_ok gen_cv
+  lte i4, 16
+  jmp_ok gen_cvc
+  jmp_ok gen_vc
+
+gen_cv:
+  comment "CV"
+  insert w, w.len, ta
+  insert w, w.len, tb
+  jmp next_syllable
+
+gen_cvc:
+  comment "CVC"
+  insert w, w.len, ta
+  insert w, w.len, tb
+  insert w, w.len, tc
+  jmp next_syllable
+
+gen_vc:
+  comment "VC"
+  insert w, w.len, td
+  insert w, w.len, te
+  jmp next_syllable
+
+next_syllable:
+  dec i0
+  jmp gen_syllables
+
+finished:
+  halt
+
+# Generate a value from 1-10 and put it in i4
+roll_d10:
+  load i4, r
+  mod i4, 10
+  inc i4
+  ret
+
+# Generate a value from 2-20 and put it in i4
+roll_2d10:
+  load i4, 0
+  load i5, r
+  mod i5, 10
+  inc i5
+  add i4, i5
+  load i5, r
+  mod i5, 10
+  inc i5
+  add i4, i5
+  ret

@@ -1,0 +1,67 @@
+#
+# Scan the input word and find clusters which
+# get replaced with a random equivalent cluster
+#
+start:
+  # Table for Vowels
+  load tv, {e:12.7, a:8.2, o:7.5, i:7.0, u:2.8}
+  # Table for Consonants
+  load tc, {t:9.1, n:6.7, s:6.3, h:6.1, r:6.0, d:4.3, l:4.0, c:2.8, m:2.4, w:2.4, f:2.2, g:2.0, y:2.0, p:1.9, b:1.5, v:1.0, k:0.77, j:0.15, x:0.15, z:0.07}
+  # Start with the input word
+  load w, in
+
+match_cluster:
+  # match one of CVC, CV, VCV, VC
+  gt c, w.li
+  jmp_ok done
+
+match_cvc:
+  match w, c, tc, tv, tc
+  jmp_fail match_cv
+
+  comment "CVC"
+  replace w, c, tc
+  inc c
+  replace w, c, tv
+  inc c
+  replace w, c, tc
+  jmp end_cluster
+
+match_cv:
+  match w, c, tc, tv
+  jmp_fail match_vcv
+
+  comment "CV"
+  replace w, c, tc
+  inc c
+  replace w, c, tv
+  jmp end_cluster
+
+match_vcv:
+  match w, c, tv, tc, tv
+  jmp_fail match_vc
+
+  comment "VCV"
+  replace w, c, tv
+  inc c
+  replace w, c, tc
+  inc c
+  replace w, c, tv
+  jmp end_cluster
+
+match_vc:
+  match w, c, tv, tc
+  jmp_fail end_cluster
+
+  comment "VC"
+  replace w, c, tv
+  inc c
+  replace w, c, tc
+  jmp end_cluster
+
+end_cluster:
+  inc c
+  jmp match_cluster
+
+done:
+  halt

@@ -1,0 +1,223 @@
+#
+# Klingon (tlhIngan Hol) Word Generator
+#
+# Based on analysis of actual Klingon vocabulary:
+# - Q (uvular stop) and H (uvular fricative) are very frequent
+# - Glottal stop (') typically appears word-finally
+# - tlh, gh, ch, ng are common digraphs/trigraphs
+# - CVC syllables dominate, single-syllable words common
+# - S and D (retroflex sounds) are frequent
+#
+start:
+  # Initial consonants - weighted by actual Klingon frequency
+  # Q and H are very common word-initially, tlh less common than it seems
+  load ta, {q:8, h:7, gh:5, j:5, s:5, d:4, ch:4, tlh:4, b:3, m:3, n:3, p:3, t:3, l:3, r:2, v:2, w:2, y:2, ng:2}
+
+  # Vowels - a and o most common, then i, u, e
+  load tb, {a:7, o:5, i:5, u:4, e:3}
+
+  # Final consonants - glottal stop very common word-finally
+  # Also gh, ng, ch, S, j, H are frequent in coda
+  load tc, {':8, gh:6, ng:5, j:5, s:5, h:5, ch:4, q:4, v:3, tlh:3, b:3, t:3, m:3, l:2, p:2, d:2, n:2, r:2}
+
+  # Medial vowels (for multi-syllable words)
+  load td, {a:6, i:5, o:5, u:4, e:3}
+
+  # Final consonants for medial syllables (no glottal stop mid-word)
+  # Prefer simpler consonants to avoid ugly clusters
+  load te, {ng:5, j:4, s:4, h:4, ch:3, q:3, gh:3, b:2, t:2, m:2, l:2, n:3, v:2, d:2, r:2, p:2}
+
+  # Glottal stop table for matching/insertion
+  load tg, {':1}
+
+  load w, ""
+
+  # Determine syllable count - single syllable CVC very common in Klingon
+  load i0, r
+  mod i0, 100
+  lte i0, 40
+  jmp_ok one_syllable
+  lte i0, 80
+  jmp_ok two_syllables
+  jmp three_syllables
+
+one_syllable:
+  comment "One Syllable"
+  load i1, 1
+  jmp gen_syllables
+
+two_syllables:
+  comment "Two Syllables"
+  load i1, 2
+  jmp gen_syllables
+
+three_syllables:
+  comment "Three Syllables"
+  load i1, 3
+
+gen_syllables:
+  eq i1, 0
+  jmp_ok add_final_glottal
+  eq i1, 1
+  jmp_ok gen_final_syllable
+  jmp gen_medial_syllable
+
+# Medial syllables - prefer CV to avoid consonant clusters
+gen_medial_syllable:
+  call roll_d20
+  lte i4, 8
+  jmp_ok gen_medial_cvc
+  lte i4, 16
+  jmp_ok gen_medial_cv
+  jmp gen_medial_vc
+
+gen_medial_cvc:
+  comment "CVC(medial)"
+  insert w, w.len, ta
+  insert w, w.len, tb
+  insert w, w.len, te
+  jmp next_syllable
+
+gen_medial_cv:
+  comment "CV(medial)"
+  insert w, w.len, ta
+  insert w, w.len, td
+  jmp next_syllable
+
+gen_medial_vc:
+  comment "VC(medial)"
+  insert w, w.len, td
+  insert w, w.len, te
+  jmp next_syllable
+
+# Final syllable - can have glottal stop in coda
+gen_final_syllable:
+  call roll_d20
+  lte i4, 16
+  jmp_ok gen_final_cvc
+  jmp gen_final_cv
+
+gen_final_cvc:
+  comment "CVC(final)"
+  insert w, w.len, ta
+  insert w, w.len, tb
+  insert w, w.len, tc
+  jmp next_syllable
+
+gen_final_cv:
+  comment "CV(final)"
+  insert w, w.len, ta
+  insert w, w.len, td
+  jmp next_syllable
+
+next_syllable:
+  dec i1
+  jmp gen_syllables
+
+# Optionally add word-final glottal stop (common in Klingon)
+add_final_glottal:
+  load i0, r
+  mod i0, 100
+  # 25% chance to add final glottal stop if word doesn't already end with one
+  lte i0, 25
+  jmp_fail post_process
+  # Check if already ends with glottal stop
+  load i2, w.li
+  match w, i2, tg
+  jmp_ok post_process
+  # Add glottal stop
+  comment "Adding final '"
+  insert w, w.len, tg
+
+# Post-processing to fix illegal sequences
+post_process:
+  call fix_double_glottal
+  call fix_double_h
+  call fix_double_ng
+  call fix_double_gh
+  halt
+
+# Remove consecutive glottal stops
+fix_double_glottal:
+  load c, 0
+fix_dg_loop:
+  gte c, w.li
+  jmp_ok fix_dg_done
+
+  # Check for '' pattern (two glottal stops in a row)
+  match w, c, tg, tg
+  jmp_fail fix_dg_next
+
+  # Found double glottal, delete one
+  delete w, c
+  jmp fix_dg_loop
+
+fix_dg_next:
+  inc c
+  jmp fix_dg_loop
+
+fix_dg_done:
+  ret
+
+# Remove consecutive h's (hh is not valid in Klingon)
+fix_double_h:
+  load th, {h:1}
+  load c, 0
+fix_dh_loop:
+  gte c, w.li
+  jmp_ok fix_dh_done
+  match w, c, th, th
+  jmp_fail fix_dh_next
+  # Found hh, delete one
+  delete w, c
+  jmp fix_dh_loop
+fix_dh_next:
+  inc c
+  jmp fix_dh_loop
+fix_dh_done:
+  ret
+
+# Remove consecutive ng's (ngng is not valid)
+fix_double_ng:
+  load ti, {ng:1}
+  load c, 0
+fix_dng_loop:
+  gte c, w.li
+  jmp_ok fix_dng_done
+  match w, c, ti, ti
+  jmp_fail fix_dng_next
+  # Found ngng, delete one ng (2 chars)
+  delete w, c
+  delete w, c
+  jmp fix_dng_loop
+fix_dng_next:
+  inc c
+  jmp fix_dng_loop
+fix_dng_done:
+  ret
+
+# Remove consecutive gh's (ghgh sounds bad)
+fix_double_gh:
+  load tj, {gh:1}
+  load c, 0
+fix_dgh_loop:
+  gte c, w.li
+  jmp_ok fix_dgh_done
+  match w, c, tj, tj
+  jmp_fail fix_dgh_next
+  # Found ghgh, delete one gh (2 chars)
+  delete w, c
+  delete w, c
+  jmp fix_dgh_loop
+fix_dgh_next:
+  inc c
+  jmp fix_dgh_loop
+fix_dgh_done:
+  ret
+
+# Generate a value from 1-20 and put it in i4
+roll_d20:
+  load i4, r
+  mod i4, 20
+  inc i4
+  ret

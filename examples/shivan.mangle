@@ -1,0 +1,94 @@
+start:
+  # load the shivan syllables. We map
+  # A=C1 B=V1 C=C2 D=V2 E=C3 F=V3
+  load ta, {y:2, p:1, sh:1, k:1, h:1, s:1, b:1, m:1, n:1, r:1, v:1, t:1, d:1, g:1, th:1, l:1, kh:2}
+  load tb, {aa:2, o:1, i:3, a:6, e:3, u:1, ia:2}
+  load tc, {n:2, k:2, sh:1, h:1, t:1, s:2, r:2, l:1, th:1, d:1, m:2, p:1, z:2}
+  load td, {o:3, i:4, a:6, e:3, u:3}
+  load te, {p:3, d:2, sh:1, s:2, m:1, n:2, r:2, t:2, th:1, l:3}
+  load tf, {o:5, a:6, i:3, u:5}
+
+  load w, ""
+
+  load i0, r
+  mod i0, 100
+  lte i0, 20
+  jmp_ok one_syllable
+  lte i0, 80
+  jmp_ok two_syllables
+  jmp three_syllables
+
+# i1 stores the syllable count
+one_syllable:
+  comment "One Syllable"
+  load i1, 1
+  jmp gen_syllables
+
+two_syllables:
+  comment "Two Syllables"
+  load i1, 2
+  jmp gen_syllables
+
+three_syllables:
+  comment "Three Syllables"
+  load i1, 3
+
+gen_syllables:
+  eq i1, 0
+  jmp_ok finished
+
+gen_syllable:
+  call roll_2d10 # roll is returned in i4
+  lte i4, 10
+  jmp_ok gen_cvc
+  lte i4, 14
+  jmp_ok gen_cv
+  lte i4, 18
+  jmp_ok gen_vc
+  jmp gen_vcv
+
+gen_cvc:
+  comment "CVC"
+  insert w, w.len, ta
+  insert w, w.len, tb
+  insert w, w.len, tc
+  jmp next_syllable
+
+gen_cv:
+  comment "VC"
+  insert w, w.len, ta
+  insert w, w.len, tb
+  jmp next_syllable
+
+gen_vc:
+  comment "VC"
+  insert w, w.len, td
+  insert w, w.len, te
+  jmp next_syllable
+
+gen_vcv:
+  comment "VCV"
+  insert w, w.len, td
+  insert w, w.len, te
+  insert w, w.len, tf
+  jmp next_syllable
+
+next_syllable:
+  dec i1
+  jmp gen_syllables
+
+finished:
+  halt
+
+# Generate a value from 2-20 and put it in R4
+roll_2d10:
+  load i4, 0
+  load i5, r
+  mod i5, 10
+  inc i5
+  add i4, i5
+  load i5, r
+  mod i5, 10
+  inc i5
+  add i4, i5
+  ret

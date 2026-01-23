@@ -1,0 +1,12 @@
+# Shuffle the last rand chars
+start:
+  load w, in
+
+  load i0, r
+  mod i0, w.len
+
+  load i1, w.li
+  sub i1, i0
+
+  shuffle w, i1, i0
+  halt

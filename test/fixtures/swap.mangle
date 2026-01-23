@@ -1,0 +1,5 @@
+# Reverse word
+start:
+  load w, in
+  reverse w
+  halt

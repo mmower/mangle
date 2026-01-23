@@ -1,0 +1,32 @@
+start:
+  # Load the input word
+  load w, in
+
+  # Number of mutations
+  gt i1, 0
+  jmp select_random
+
+  # Default to 2 swaps
+  load i1, 2
+
+  # Set the cursor to a random position in the word
+select_random:
+  load c, r
+  mod c, w.len
+
+  # Set i0 to a random position in the word
+  load i0, r
+  mod i0, w.len
+
+  # If they are the same, try again
+  eq c, i0
+  jmp_ok select_random
+
+  # Swap the characters
+  comment "Swap"
+  swap w, c, i0
+
+  loop i1, select_random
+
+  # The contents of w is the output
+  halt

@@ -1,0 +1,154 @@
+start:
+  load w, in
+  load tv, "aeiou"
+  call build_matcher
+
+loop:
+  eq c, w.len
+  jmp_ok fixup
+
+check_vowel:
+  match w, c, tv
+  jmp_fail next_char
+
+  gt c, w.li
+  jmp_ok fixup
+
+  load i0, c
+  dec i0
+
+  move w, c, i0
+
+next_char:
+  inc c
+  jmp loop
+
+fixup:
+  load c, 0
+
+match_bad_cluster:
+  comment "Match it"
+  match w, c, m0, i1
+  jmp_ok fix_cluster
+
+next_fixup:
+  inc c
+  gt c, w.li
+  jmp_ok done
+  jmp match_bad_cluster
+
+fix_cluster:
+  comment "Fix cluster"
+  log w
+  copy w, c, i1, s0
+  log s0
+  load i2, c
+  inc i2
+  load i3, i1
+  dec i3
+  delete w, c, i3
+  log w
+  add c, i1
+  jmp match_bad_cluster
+
+build_matcher:
+  load m0, "bn"
+  load m0, "bp"
+  load m0, "bt"
+  load m0, "bk"
+  load m0, "bd"
+  load m0, "bg"
+  load m0, "bm"
+  load m0, "dl"
+  load m0, "dn"
+  load m0, "dm"
+  load m0, "dg"
+  load m0, "dt"
+  load m0, "dv"
+  load m0, "fp"
+  load m0, "fb"
+  load m0, "fk"
+  load m0, "fg"
+  load m0, "fv"
+  load m0, "fn"
+  load m0, "fm"
+  load m0, "fs"
+  load m0, "ft"
+  load m0, "gd"
+  load m0, "gb"
+  load m0, "gp"
+  load m0, "gk"
+  load m0, "gm"
+  load m0, "gn"
+  load m0, "gv"
+  load m0, "hm"
+  load m0, "hn"
+  load m0, "hl"
+  load m0, "hr"
+  load m0, "hp"
+  load m0, "hb"
+  load m0, "jk"
+  load m0, "jp"
+  load m0, "jb"
+  load m0, "jd"
+  load m0, "jt"
+  load m0, "kg"
+  load m0, "kp"
+  load m0, "kb"
+  load m0, "kd"
+  load m0, "kt"
+  load m0, "kv"
+  load m0, "lm"
+  load m0, "ln"
+  load m0, "lp"
+  load m0, "lb"
+  load m0, "ld"
+  load m0, "lv"
+  load m0, "mg"
+  load m0, "md"
+  load m0, "mb"
+  load m0, "mf"
+  load m0, "mk"
+  load m0, "mn"
+  load m0, "mv"
+  load m0, "ngl"
+  load m0, "ngr"
+  load m0, "nl"
+  load m0, "nr"
+  load m0, "np"
+  load m0, "nb"
+  load m0, "ntb"
+  load m0, "ntg"
+  load m0, "pf"
+  load m0, "pn"
+  load m0, "pt"
+  load m0, "pb"
+  load m0, "psb"
+  load m0, "psd"
+  load m0, "psg"
+  load m0, "rg"
+  load m0, "rb"
+  load m0, "rdg"
+  load m0, "rfp"
+  load m0, "rk"
+  load m0, "rmk"
+  load m0, "sb"
+  load m0, "sd"
+  load m0, "sf"
+  load m0, "sg"
+  load m0, "sv"
+  load m0, "tl"
+  load m0, "tm"
+  load m0, "tn"
+  load m0, "tv"
+  load m0, "vl"
+  load m0, "vn"
+  load m0, "vr"
+  load m0, "zb"
+  load m0, "zd"
+  load m0, "zg"
+  load m0, "zv"
+  ret
+
+done:
+  halt

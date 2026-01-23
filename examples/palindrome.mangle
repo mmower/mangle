@@ -1,0 +1,12 @@
+start:
+  load w, in
+  load s0, w
+  reverse s0
+  eq w, s0
+  jmp_ok palindrome
+  log "Not Palindrome"
+  halt 1
+
+palindrome:
+  log "Palindrome"
+  halt 0

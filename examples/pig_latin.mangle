@@ -1,0 +1,33 @@
+# Pig Latin: "string" -> "ingstray"
+# If starts with vowel: "apple" -> "appleway"
+
+start:
+  load w, in
+  load tv, "aeiou"
+  load tc, "bcdfghjklmnpqrstvwxyz"
+
+  # Check if starts with vowel
+  load c, 0
+  match w, c, tv
+  jmp_ok vowel_start
+
+consonant_start:
+  load c, 0
+  match w, c, tc
+  jmp_fail move_done
+
+  # Move first char to end
+  move w, 0, w.li
+  jmp consonant_start
+
+move_done:
+  # Append "ay"
+  insert w, w.len, "ay"
+  jmp done
+
+vowel_start:
+  # Just add "way"
+  insert w, w.len, "way"
+
+done:
+  halt
