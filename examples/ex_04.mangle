@@ -1,22 +1,26 @@
-#
-# Scan the input word and find clusters which
-# get replaced with a random equivalent cluster
-#
 start:
+  #
+  # Scan the input word and find clusters CVC, CV, VCV, or VC which are then
+  # replaced with an equivalent cluster but with random letters, e.g.
+  # CVC gets replaced with rand cons, rand vowel, rand cons
+  # But now we use English letter frequencies
+  #
+
   # Table for Vowels
   load tv, {e:12.7, a:8.2, o:7.5, i:7.0, u:2.8}
   # Table for Consonants
   load tc, {t:9.1, n:6.7, s:6.3, h:6.1, r:6.0, d:4.3, l:4.0, c:2.8, m:2.4, w:2.4, f:2.2, g:2.0, y:2.0, p:1.9, b:1.5, v:1.0, k:0.77, j:0.15, x:0.15, z:0.07}
+
   # Start with the input word
   load w, in
 
 match_cluster:
   # match one of CVC, CV, VCV, VC
-  gt c, w.li
-  jmp_ok done
+  gt c, w.li                # are we past the end of the word?
+  jmp_ok done               # if so, we're done
 
 match_cvc:
-  match w, c, tc, tv, tc
+  match w, c, tc, tv, tc    # match on C, V, C
   jmp_fail match_cv
 
   comment "CVC"
@@ -25,10 +29,10 @@ match_cvc:
   replace w, c, tv
   inc c
   replace w, c, tc
-  jmp end_cluster
+  jmp end_cluster           # ;ook for the next cluster
 
 match_cv:
-  match w, c, tc, tv
+  match w, c, tc, tv        # match C, V
   jmp_fail match_vcv
 
   comment "CV"
@@ -38,7 +42,7 @@ match_cv:
   jmp end_cluster
 
 match_vcv:
-  match w, c, tv, tc, tv
+  match w, c, tv, tc, tv    # match V, C, V
   jmp_fail match_vc
 
   comment "VCV"
@@ -50,7 +54,7 @@ match_vcv:
   jmp end_cluster
 
 match_vc:
-  match w, c, tv, tc
+  match w, c, tv, tc        # match V, C
   jmp_fail end_cluster
 
   comment "VC"
@@ -60,8 +64,8 @@ match_vc:
   jmp end_cluster
 
 end_cluster:
-  inc c
+  inc c                     # look at the next character in w
   jmp match_cluster
 
 done:
-  halt
+  halt                      # return the new word in w

@@ -1,3 +1,10 @@
 start:
-  load w, in
+  # Return the input word unmodified
+
+  # in is the "input" register, it contains any word given to the program
+  # w is the "word" register that we work on
+
+  load w, "world"
+
+  # Stop and return what is in w (w is unchanged)
   halt

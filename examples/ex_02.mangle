@@ -1,11 +1,21 @@
 start:
+  # Based on whether i1=0 or 1 shuffle or reverse the back half of the input word
+
   load w, in
 
-  load i0, w.len
+  load i0, w.len      # w.len is the length of the string in the word register w
   div i0, 2
-  log i0
 
-  #reverse w, i0, i0
+  eq i1, 1
+  jmp_ok shuffle
+
+reverse:
+  reverse w, i0, i0
+  jmp done
+
+shuffle:
   shuffle w, i0, i0
+  jmp done
 
+done:
   halt
