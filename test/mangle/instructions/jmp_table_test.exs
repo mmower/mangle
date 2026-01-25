@@ -4,7 +4,10 @@ defmodule Mangle.Instructions.JmpTableTest do
   alias Mangle.Parser
   alias Mangle.Program
   alias Mangle.VM.Runner
+  alias Mangle.VM.State
   alias Mangle.VM.VMContext
+
+  import Mangle.ProgHelper
 
   describe "Test jmp_table" do
     test "uses register for label" do
@@ -40,7 +43,8 @@ defmodule Mangle.Instructions.JmpTableTest do
       """
 
       assert {:ok, %Program{} = program} = Parser.parse(source)
-      assert %VMContext{status: :ok} = Runner.run(program, "")
+      assert %VMContext{status: :ok, state: state} = Runner.run(program, "")
+      assert {~c"abcd", _state} = State.get_register(state, w_register())
     end
   end
 end
