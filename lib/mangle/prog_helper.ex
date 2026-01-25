@@ -54,6 +54,9 @@ defmodule Mangle.ProgHelper do
   def jmp_fail_ins(pc), do: {Mangle.Instructions.JmpFail.opcode(), [i_value(pc)]}
   def jmp_ok_ins(pc), do: {Mangle.Instructions.JmpOk.opcode(), [i_value(pc)]}
 
+  def jmp_table_ins(index, targets) when is_list(targets),
+    do: {Mangle.Instructions.JmpTable.opcode(), [index, Enum.map(targets, &i_value/1)]}
+
   def make_program(instructions) when is_list(instructions) do
     %Program{instructions: List.to_tuple(instructions)}
   end

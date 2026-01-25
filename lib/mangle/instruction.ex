@@ -54,6 +54,7 @@ defmodule Mangle.Instruction do
     Mangle.Instructions.Jmp,
     Mangle.Instructions.JmpFail,
     Mangle.Instructions.JmpOk,
+    Mangle.Instructions.JmpTable,
     Mangle.Instructions.Load,
     Mangle.Instructions.LoadChar,
     Mangle.Instructions.Log,

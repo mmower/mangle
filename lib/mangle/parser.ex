@@ -469,27 +469,43 @@ defmodule Mangle.Parser do
   ## Arguments
 
   def integer_value do
-    uint() |> transform(fn n -> {:integer, n} end)
+    sequence(
+      [
+        optional(char(?-)),
+        uint()
+      ],
+      label: "integer_value",
+      ast: fn
+        [?-, n] -> {:integer, -1 * n}
+        [n] -> {:integer, n}
+      end
+    )
   end
 
   def boolean_value do
-    choice([
-      literal("true") |> transform(fn _ -> {:boolean, true} end),
-      literal("false") |> transform(fn _ -> {:boolean, false} end)
-    ])
+    choice(
+      [
+        literal("true") |> transform(fn _ -> {:boolean, true} end),
+        literal("false") |> transform(fn _ -> {:boolean, false} end)
+      ],
+      label: "boolean-value"
+    )
   end
 
   def argument do
-    choice([
-      integer_value(),
-      boolean_value(),
-      char_literal(),
-      string_literal(),
-      register_access(),
-      identifier(),
-      wildcard(),
-      frequency_map()
-    ])
+    choice(
+      [
+        integer_value(),
+        boolean_value(),
+        char_literal(),
+        string_literal(),
+        register_access(),
+        identifier(),
+        wildcard(),
+        frequency_map()
+      ],
+      label: "argument"
+    )
   end
 
   def jmp_target do
@@ -945,6 +961,33 @@ defmodule Mangle.Parser do
 
         %Context{ast: args} = ctx ->
           invalid_arguments(ctx, Mangle.Instructions.Jmp.opcode(), args)
+      end
+    )
+  end
+
+  def jmp_table_ins do
+    sequence(
+      [
+        opcode(Mangle.Instructions.JmpTable.opcode()),
+        commit(),
+        iws(),
+        argument(),
+        many(
+          sequence([
+            arg_separator(),
+            jmp_target()
+          ])
+        )
+      ],
+      ctx: fn
+        %Context{ast: [index, targets]} = ctx
+        when is_index_value(index) and is_list(targets) ->
+          # Flatten targets - each comes wrapped in a single-element list from sequence
+          flat_targets = List.flatten(targets)
+          %{ctx | ast: {Mangle.Instructions.JmpTable.opcode(), [index, flat_targets]}}
+
+        %Context{ast: args} = ctx ->
+          invalid_arguments(ctx, Mangle.Instructions.JmpTable.opcode(), args)
       end
     )
   end
@@ -1529,6 +1572,7 @@ defmodule Mangle.Parser do
       jmp_fail_ins(),
       jmp_ok_ins(),
       jmp_ins(),
+      jmp_table_ins(),
       loop_ins(),
       ret_ins()
     ])
@@ -1546,21 +1590,24 @@ defmodule Mangle.Parser do
   end
 
   def string_instruction do
-    choice([
-      copy_ins(),
-      delete_ins(),
-      dup_ins(),
-      insert_ins(),
-      load_char_ins(),
-      match_ins(),
-      move_ins(),
-      replace_ins(),
-      reverse_ins(),
-      rotl_ins(),
-      rotr_ins(),
-      shuffle_ins(),
-      swap_ins()
-    ])
+    choice(
+      [
+        copy_ins(),
+        delete_ins(),
+        dup_ins(),
+        insert_ins(),
+        load_char_ins(),
+        match_ins(),
+        move_ins(),
+        replace_ins(),
+        reverse_ins(),
+        rotl_ins(),
+        rotr_ins(),
+        shuffle_ins(),
+        swap_ins()
+      ],
+      label: "string-instruction"
+    )
   end
 
   def flag_instruction do
@@ -1570,24 +1617,30 @@ defmodule Mangle.Parser do
   end
 
   def debug_instruction do
-    choice([
-      comment_ins(),
-      log_ins()
-    ])
+    choice(
+      [
+        comment_ins(),
+        log_ins()
+      ],
+      label: "debug-instruction"
+    )
   end
 
   def instruction do
-    choice([
-      arithmetic_instruction(),
-      control_flow_instruction(),
-      comparison_instruction(),
-      string_instruction(),
-      logic_instruction(),
-      flag_instruction(),
-      debug_instruction(),
-      load_ins(),
-      unknown_instruction()
-    ])
+    choice(
+      [
+        arithmetic_instruction(),
+        control_flow_instruction(),
+        comparison_instruction(),
+        string_instruction(),
+        logic_instruction(),
+        flag_instruction(),
+        debug_instruction(),
+        load_ins(),
+        unknown_instruction()
+      ],
+      label: "instruction"
+    )
   end
 
   defp unknown_instruction do
@@ -1642,7 +1695,7 @@ defmodule Mangle.Parser do
     with {:ok, blocks} <- check_duplicate_labels(blocks),
          {:ok, _} <- check_start_block_exists(blocks),
          {:ok, instructions, labels} <- build_program(blocks),
-         {:ok, instructions} <- resolve_label_references(instructions, labels, source) do
+         {:ok, instructions} <- resolve_labels(instructions, labels, source) do
       {:ok, %Program{instructions: List.to_tuple(instructions), labels: labels}}
     end
   end
@@ -1685,48 +1738,76 @@ defmodule Mangle.Parser do
     {:ok, instructions, labels}
   end
 
-  # Opcodes that take label targets (call/jump instructions)
-  @targeted_opcodes_single [
+  @targeted_based_opcodes [
     Mangle.Instructions.CallFail.opcode(),
     Mangle.Instructions.CallOk.opcode(),
     Mangle.Instructions.Call.opcode(),
     Mangle.Instructions.JmpFail.opcode(),
     Mangle.Instructions.JmpOk.opcode(),
-    Mangle.Instructions.Jmp.opcode()
-  ]
-
-  @targeted_opcodes_dual [
+    Mangle.Instructions.Jmp.opcode(),
+    Mangle.Instructions.JmpTable.opcode(),
     Mangle.Instructions.Loop.opcode()
   ]
 
-  defp resolve_label_references(instructions, labels, source) do
-    Enum.reduce_while(instructions, {:ok, []}, fn instruction, {:ok, instructions} ->
-      case instruction do
-        {opcode, [{:identifier, label}]} when opcode in @targeted_opcodes_single ->
-          case Map.get(labels, label) do
-            nil ->
-              {line, col} = find_label_reference(source, label)
-              {:halt, {:error, {:undefined_label, label, line, col}}}
+  # This should iterate through the list of instructions ({opcode, args_list}) checking
+  # for instructions that use targets. For those instructions it should rewrite any label
+  # {:identifier, label} arg with a corresponding arg {:integer, target_pc}. At the end
+  # instructions will all reference their target pcs. If an error occurs the whole thing
+  # returns {:error, reason}
+  defp resolve_labels(instructions, labels, source) do
+    case Enum.reduce_while(instructions, [], fn {opcode, args} = instruction, instructions ->
+           if opcode in @targeted_based_opcodes do
+             case resolve_args(args, labels, source) do
+               {:error, _} = error ->
+                 {:halt, error}
 
-            pc ->
-              {:cont, {:ok, instructions ++ [{opcode, [{:integer, pc}]}]}}
-          end
+               resolved_args ->
+                 {:cont, [{opcode, resolved_args} | instructions]}
+             end
+           else
+             {:cont, [instruction | instructions]}
+           end
+         end) do
+      {:error, _} = error ->
+        error
 
-        {opcode, [counter, {:identifier, label}]} when opcode in @targeted_opcodes_dual ->
-          case Map.get(labels, label) do
-            nil ->
-              {line, col} = find_label_reference(source, label)
-              {:halt, {:error, {:undefined_label, label, line, col}}}
+      instructions ->
+        {:ok, Enum.reverse(instructions)}
+    end
+  end
 
-            pc ->
-              {:cont, {:ok, instructions ++ [{:loop, [counter, {:integer, pc}]}]}}
-          end
-
-        instruction ->
-          {:cont, {:ok, instructions ++ [instruction]}}
+  # Resolve labels in an argument list
+  defp resolve_args(args, labels, source) do
+    Enum.reduce_while(args, [], fn arg, acc ->
+      case resolve_arg(arg, labels, source) do
+        {:error, _} = error -> {:halt, error}
+        resolved -> {:cont, [resolved | acc]}
       end
     end)
+    |> case do
+      {:error, _} = error -> error
+      resolved -> Enum.reverse(resolved)
+    end
   end
+
+  # Resolve a single argument - handles identifiers and lists of identifiers
+  defp resolve_arg({:identifier, label}, labels, source) do
+    case Map.fetch(labels, label) do
+      {:ok, target_pc} ->
+        {:integer, target_pc}
+
+      :error ->
+        {line, col} = find_label_reference(source, label)
+        {:error, {:undefined_label, label, line, col}}
+    end
+  end
+
+  defp resolve_arg(list, labels, source) when is_list(list) do
+    # Handle list of arguments (e.g., jmp_table targets)
+    resolve_args(list, labels, source)
+  end
+
+  defp resolve_arg(arg, _labels, _source), do: arg
 
   # Find the line and column where a label is referenced (not defined)
   defp find_label_reference(source, label) do

@@ -1178,6 +1178,45 @@ defmodule Mangle.ParserTest do
       assert_program(program, [jmp_ins(1), halt_ins()])
     end
 
+    test "parses jmp_table with multiple label arguments" do
+      source = """
+      start:
+        load i0, 1
+        jmp_table i0, case_0, case_1, case_2
+
+      case_0:
+        load i1, 0
+        jmp done
+
+      case_1:
+        load i1, 1
+        jmp done
+
+      case_2:
+        load i1, 2
+        jmp done
+
+      done:
+        halt
+      """
+
+      assert {:ok, %Program{} = program} = Parser.parse(source)
+
+      # jmp_table should resolve all labels in its targets list
+      # case_0 is at PC 2, case_1 at PC 4, case_2 at PC 6
+      assert_program(program, [
+        load_ins(i_register(0), i_value(1)),
+        jmp_table_ins(i_register(0), [2, 4, 6]),
+        load_ins(i_register(1), i_value(0)),
+        jmp_ins(8),
+        load_ins(i_register(1), i_value(1)),
+        jmp_ins(8),
+        load_ins(i_register(1), i_value(2)),
+        jmp_ins(8),
+        halt_ins()
+      ])
+    end
+
     test "parses jmp_ok with label argument" do
       source = """
       start:
